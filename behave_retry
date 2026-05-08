@@ -1,8 +1,24 @@
 #!/usr/bin/env python
+"""
+Behave retry wrapper - applies automatic retry logic at the feature level.
+This patches Behave's Feature.run method to retry failed scenarios up to 3 times.
+
+Usage:
+    python behave_retry_wrapper.py [behave arguments]
+"""
+
 import behave.model
+import sys
+
 
 def retry_run(self, runner):
-    self._cached_status = None
+    """
+    Patched Feature.run method that retries failed scenarios up to 3 times.
+    
+    Args:
+        self: The Feature object
+        runner: The Behave runner
+    """
     runner.context._push()
     runner.context.feature = self
 
@@ -41,11 +57,16 @@ def retry_run(self, runner):
         retry_count = 0
         failed = True
 
-        while failed and retry_count <= 2:
+        while failed and retry_count <= 2:  # 3 attempts total (0, 1, 2)
+            if retry_count > 0:
+                print(f"\n🔄 RETRY ATTEMPT {retry_count}/2 for: {scenario.name}\n")
+            
             failed = scenario.run(runner)
+            
             if runner.config.stop or runner.aborted:
                 # -- FAIL-EARLY: Stop after first failure.
                 break
+            
             retry_count += 1
 
         # break out of the scenario run as well
@@ -55,10 +76,14 @@ def retry_run(self, runner):
 
         if failed:
             failed_count += 1
+            print(f"\n❌ FAILED after {retry_count} attempts: {scenario.name}\n")
+        else:
+            if retry_count > 0:
+                print(f"\n✅ PASSED on retry: {scenario.name}\n")
 
     if not self.scenarios and not run_feature:
         # -- SPECIAL CASE: Feature without scenarios
-        self._cached_status = 'skipped'
+        pass
 
     if hooks_called:
         runner.run_hook('after_feature', runner.context, self)
@@ -75,8 +100,10 @@ def retry_run(self, runner):
     return failed
 
 
+# Apply the monkey patch
 behave.model.Feature.run = retry_run
 
-from behave import __main__
-
-__main__.main()
+# Run behave with the patched Feature.run method
+if __name__ == '__main__':
+    from behave import __main__
+    __main__.main()
