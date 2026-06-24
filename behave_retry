@@ -56,6 +56,10 @@ def retry_run(self, runner):
 
         retry_count = 0
         failed = True
+        
+        print(f"\n{'='*60}")
+        print(f"Running: {scenario.name}")
+        print(f"{'='*60}")
 
         while failed and retry_count <= 2:  # 3 attempts total (0, 1, 2)
             if retry_count > 0:
